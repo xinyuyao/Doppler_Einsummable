@@ -1,0 +1,46 @@
+Bootstrap: docker
+From: ubuntu:22.04
+
+%post
+  echo "Installing required packages..."
+  export DEBIAN_FRONTEND=noninteractive
+  apt-get update
+  apt-get install -y build-essential cmake protobuf-compiler gawk wget
+
+  # Install CUDA 12.5
+  cd /opt
+  wget https://developer.download.nvidia.com/compute/cuda/12.5.0/local_installers/cuda_12.5.0_555.42.02_linux.run
+  sh cuda_12.5.0_555.42.02_linux.run --toolkit --silent
+  rm cuda_12.5.0_555.42.02_linux.run
+
+  # Install cuTENSOR via NVIDIA apt repo
+  wget https://developer.download.nvidia.com/compute/cuda/repos/ubuntu2204/x86_64/cuda-keyring_1.1-1_all.deb
+  dpkg -i cuda-keyring_1.1-1_all.deb
+  rm cuda-keyring_1.1-1_all.deb
+  apt-get update
+  apt-get install -y libcutensor2 libcutensor-dev
+
+  # Build and install UCX 1.15.0
+  apt-get install -y automake autoconf libtool zip
+  cd /opt
+  unzip ucx-1.15.0.zip
+  cd ucx-1.15.0/
+  ./autogen.sh
+  ./contrib/configure-release --enable-mt --prefix=/opt/ucx
+  make -j
+  make install
+  cd /opt
+  rm ucx-1.15.0.zip
+  rm -rf ucx-1.15.0
+  apt-get remove -y automake autoconf libtool zip gawk
+
+  apt-get install -y sshpass
+
+%files
+  ./ucx-1.15.0.zip /opt/ucx-1.15.0.zip
+
+%environment
+  export CUDA_HOME=/usr/local/cuda-12.5
+  export LD_LIBRARY_PATH=$LD_LIBRARY_PATH:$CUDA_HOME/lib64
+  export PATH=$PATH:$CUDA_HOME/bin
+  export DGLBACKEND=pytorch
